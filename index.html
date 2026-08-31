@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BADDIE - Cute Fencing Sword Game</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: #0d0614;
+            color: #ffffff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Color Theme Palette: Red (#e60039), Black (#121212), Purple (#8a2be2) */
+        header {
+            text-align: center;
+            padding: 15px;
+            background: linear-gradient(135deg, #000000 0%, #2a0845 50%, #640023 100%);
+            width: 100%;
+            border-bottom: 3px solid #e60039;
+            box-shadow: 0 0 15px rgba(138, 43, 226, 0.5);
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            letter-spacing: 4px;
+            color: #ffffff;
+            text-shadow: 0 0 10px #e60039, 0 0 20px #8a2be2;
+        }
+
+        .game-container {
+            position: relative;
+            margin: 20px auto;
+            width: 800px;
+            height: 450px;
+            background: radial-gradient(circle, #2a0845 0%, #0d0614 100%);
+            border: 4px solid #8a2be2;
+            border-radius: 12px;
+            box-shadow: 0 0 25px rgba(230, 0, 57, 0.4);
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* UI Overlay */
+        .hud {
+            position: absolute;
+            top: 15px;
+            left: 20px;
+            right: 20px;
+            display: flex;
+            justify-content: space-between;
+            font-size: 1.1rem;
+            font-weight: bold;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .hud-item {
+            background: rgba(0, 0, 0, 0.7);
+            padding: 8px 16px;
+            border-radius: 20px;
+            border: 1px solid #e60039;
+            box-shadow: 0 0 8px rgba(138, 43, 226, 0.6);
+        }
+
+        .lives-span { color: #e60039; }
+        .score-span { color: #00ffcc; }
+        .stage-span { color: #d870dd; }
+
+        /* Overlay Screens */
+        .overlay-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(13, 6, 20, 0.85);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 20;
+        }
+
+        .overlay-screen h2 {
+            font-size: 2.2rem;
+            margin-bottom: 15px;
+            color: #e60039;
+            text-shadow: 0 0 10px #8a2be2;
+        }
+
+        .btn {
+            background: linear-gradient(45deg, #e60039, #8a2be2);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 0 15px rgba(230, 0, 57, 0.6);
+        }
+
+        .btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 25px rgba(138, 43, 226, 0.9);
+        }
+
+        .controls-hint {
+            margin-top: 15px;
+            text-align: center;
+            color: #aaa;
+            font-size: 0.9rem;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 10px 20px;
+            border-radius: 8px;
+            border: 1px solid #333;
+        }
+
+        .controls-hint span {
+            color: #fff;
+            font-weight: bold;
+            background: #222;
+            padding: 2px 6px;
+            border-radius: 4px;
+            border: 1px solid #555;
+        }
+
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>🤺 BADDIE FENCER 🤺</h1>
+    </header>
+
+    <div class="game-container">
+        <!-- HUD Interface -->
+        <div class="hud">
+            <div class="hud-item">❤️ โอกาสเหลือ: <span id="livesText" class="lives-span">5</span></div>
+            <div class="hud-item">🏆 ด่าน: <span id="stageText" class="stage-span">1</span></div>
+            <div class="hud-item">⭐ คะแนน: <span id="scoreText" class="score-span">0</span></div>
+        </div>
+
+        <!-- Start Overlay -->
+        <div id="startScreen" class="overlay-screen">
+            <h2>BADDIE: CUTE FENCER</h2>
+            <button class="btn" onclick="startGame()">เข้าเล่นเกมทันที</button>
+        </div>
+
+        <!-- Game Over Overlay -->
+        <div id="gameOverScreen" class="overlay-screen hidden">
+            <h2>GAME OVER</h2>
+            <p style="margin-bottom: 20px; font-size: 1.2rem;">คุณหมดโอกาสแล้ว! คะแนนรวม: <span id="finalScore">0</span></p>
+            <button class="btn" onclick="restartGame()">เล่นอีกครั้ง</button>
+        </div>
+
+        <canvas id="gameCanvas" width="800" height="450"></canvas>
+    </div>
+
+    <div class="controls-hint">
+        <b>วิธีบังคับฮีโร่:</b> เดินซ้าย <span>A</span> / <span>◄</span> | เดินขวา <span>D</span> / <span>►</span> | กระโดด <span>W</span> / <span>Space</span> / <span>▲</span> | แทง/ฟันดาบ <span>J</span> / <span>Z</span> / <span>Enter</span>
+    </div>
+
+    <script>
+        // --- GOOGLE SHEETS INTEGRATION ---
+        // วาง Web App URL จาก Google Apps Script ที่นี่
+        const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx8FDhhOveeCdsgY4yafbWC47rg79ua7bBrNj4OSuMaj8FpwtAiuByc0LvG6BVsgjiG/exec";
+
+        function logToGoogleSheet(score, stage) {
+            if (!GOOGLE_SCRIPT_URL) return;
+
+            const payload = {
+                timestamp: new Date().toISOString(),
+                score: score,
+                stage: stage
+            };
+
+            fetch(GOOGLE_SCRIPT_URL, {
+                method: "POST",
+                mode: "no-cors",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            }).catch(err => console.log("Google Sheet Logging Error:", err));
+        }
+
+        // --- GAME ENGINE & SETUP ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        const livesText = document.getElementById('livesText');
+        const scoreText = document.getElementById('scoreText');
+        const stageText = document.getElementById('stageText');
+        const finalScoreText = document.getElementById('finalScore');
+
+        const startScreen = document.getElementById('startScreen');
+        const gameOverScreen = document.getElementById('gameOverScreen');
+
+        let isGameRunning = false;
+        let score = 0;
+        let lives = 5;
+        let currentStage = 1;
+
+        const keys = { left: false, right: false, jump: false, attack: false };
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') keys.left = true;
+            if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') keys.right = true;
+            if (e.key === 'w' || e.key === 'W' || e.key === ' ' || e.key === 'ArrowUp') keys.jump = true;
+            if (e.key === 'j' || e.key === 'J' || e.key === 'z' || e.key === 'Z' || e.key === 'Enter') {
+                if (!keys.attack) hero.attack();
+                keys.attack = true;
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') keys.left = false;
+            if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') keys.right = false;
+            if (e.key === 'w' || e.key === 'W' || e.key === ' ' || e.key === 'ArrowUp') keys.jump = false;
+            if (e.key === 'j' || e.key === 'J' || e.key === 'z' || e.key === 'Z' || e.key === 'Enter') keys.attack = false;
+        });
+
+        // --- FENCER HERO OBJECT (DRAWING BASED ON IMAGE) ---
+        const hero = {
+            x: 100,
+            y: 300,
+            width: 45,
+            height: 70,
+            vx: 0,
+            vy: 0,
+            speed: 5,
+            jumpPower: -13,
+            isGrounded: false,
+            facingRight: true,
+            isAttacking: false,
+            attackTimer: 0,
+            attackDuration: 12,
+            swordRange: 55,
+
+            update() {
+                if (keys.left) {
+                    this.vx = -this.speed;
+                    this.facingRight = false;
+                } else if (keys.right) {
+                    this.vx = this.speed;
+                    this.facingRight = true;
+                } else {
+                    this.vx = 0;
+                }
+
+                if (keys.jump && this.isGrounded) {
+                    this.vy = this.jumpPower;
+                    this.isGrounded = false;
+                }
+
+                this.vy += 0.6;
+                this.x += this.vx;
+                this.y += this.vy;
+
+                if (this.x < 0) this.x = 0;
+                if (this.x + this.width > canvas.width) this.x = canvas.width - this.width;
+
+                if (this.y + this.height >= 370) {
+                    this.y = 370 - this.height;
+                    this.vy = 0;
+                    this.isGrounded = true;
+                }
+
+                if (this.isAttacking) {
+                    this.attackTimer--;
+                    if (this.attackTimer <= 0) this.isAttacking = false;
+                }
+            },
+
+            attack() {
+                if (!this.isAttacking) {
+                    this.isAttacking = true;
+                    this.attackTimer = this.attackDuration;
+
+                    enemies.forEach((enemy, index) => {
+                        let attackX = this.facingRight ? this.x + this.width : this.x - this.swordRange;
+                        if (
+                            attackX < enemy.x + enemy.width &&
+                            attackX + this.swordRange > enemy.x &&
+                            this.y < enemy.y + enemy.height &&
+                            this.y + this.height > enemy.y
+                        ) {
+                            createEffects(enemy.x + enemy.width / 2, enemy.y + enemy.height / 2);
+                            enemies.splice(index, 1);
+                            score += 100;
+                            scoreText.innerText = score;
+                            checkStageClear();
+                        }
+                    });
+                }
+            },
+
+            draw() {
+                ctx.save();
+                ctx.translate(this.x + this.width / 2, this.y + this.height / 2);
+                if (!this.facingRight) ctx.scale(-1, 1);
+
+                // Shadow
+                ctx.fillStyle = 'rgba(0,0,0,0.3)';
+                ctx.beginPath();
+                ctx.ellipse(0, 32, 20, 6, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 1. Legs / Pants (White Fencing Pants + Black Shoes)
+                ctx.fillStyle = '#eef2f7'; // Suit White
+                ctx.fillRect(-14, 15, 10, 15);
+                ctx.fillRect(4, 15, 10, 15);
+
+                // Black Shoes
+                ctx.fillStyle = '#121212';
+                ctx.fillRect(-16, 28, 12, 6);
+                ctx.fillRect(4, 28, 12, 6);
+
+                // 2. Fencing Vest / Torso (Team Crimson Red / Dark Purple Accent)
+                ctx.fillStyle = '#e60039'; // Red Team Color
+                ctx.beginPath();
+                ctx.roundRect(-15, -10, 30, 28, 8);
+                ctx.fill();
+
+                // Inner Padding / Vest Stripe (Purple Accent)
+                ctx.fillStyle = '#8a2be2';
+                ctx.fillRect(-8, -10, 16, 28);
+
+                // 3. Head + Orange Hair + Fencing Mask (Hood)
+                // White Hood Background
+                ctx.fillStyle = '#dbe3ed';
+                ctx.beginPath();
+                ctx.arc(0, -22, 20, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Face / Skin
+                ctx.fillStyle = '#ffdfc4';
+                ctx.beginPath();
+                ctx.arc(0, -20, 14, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Orange Hair
+                ctx.fillStyle = '#ff9d42';
+                ctx.beginPath();
+                ctx.arc(0, -26, 14, Math.PI, Math.PI * 2);
+                ctx.fill();
+
+                // Cute Face Details (Eyes & Mouth)
+                ctx.fillStyle = '#6b3009';
+                ctx.beginPath();
+                ctx.arc(4, -20, 2.5, 0, Math.PI * 2); // Eye Right
+                ctx.arc(-4, -20, 2.5, 0, Math.PI * 2); // Eye Left
+                ctx.fill();
+
+                ctx.fillStyle = '#e60039';
+                ctx.beginPath();
+                ctx.arc(0, -15, 3, 0, Math.PI); // Mouth
+                ctx.fill();
+
+                // Fencing Mask Rim (Transparent Gray Glass Outer Ring)
+                ctx.strokeStyle = 'rgba(160, 190, 220, 0.8)';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.arc(0, -22, 21, 0, Math.PI * 2);
+                ctx.stroke();
+
+                // 4. Arm & Fencing Foil Sword
+                ctx.save();
+                ctx.fillStyle = '#eef2f7';
+                ctx.strokeStyle = '#cccccc';
+                ctx.lineWidth = 2.5;
+
+                let thrustOffset = this.isAttacking ? 20 : 0;
+
+                // Arm
+                ctx.beginPath();
+                ctx.roundRect(5, -5, 15 + thrustOffset / 2, 8, 4);
+                ctx.fill();
+
+                // Guard (Bell Guard)
+                ctx.fillStyle = '#444444';
+                ctx.beginPath();
+                ctx.arc(20 + thrustOffset / 2, -1, 7, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Sword Blade (Thin Foil/Épée)
+                ctx.strokeStyle = '#ffffff';
+                ctx.shadowBlur = this.isAttacking ? 12 : 2;
+                ctx.shadowColor = '#00ffcc';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(22 + thrustOffset / 2, -1);
+                ctx.lineTo(55 + thrustOffset, -1);
+                ctx.stroke();
+
+                // Tip Ball (Safety Tip)
+                ctx.fillStyle = '#00ffcc';
+                ctx.beginPath();
+                ctx.arc(56 + thrustOffset, -1, 3, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.restore();
+                ctx.restore();
+            }
+        };
+
+        // --- ENEMY CLASS ---
+        class Enemy {
+            constructor(x, speed) {
+                this.x = x;
+                this.y = 310;
+                this.width = 40;
+                this.height = 60;
+                this.speed = speed;
+            }
+
+            update() {
+                if (this.x > hero.x) {
+                    this.x -= this.speed;
+                } else {
+                    this.x += this.speed;
+                }
+
+                if (
+                    this.x < hero.x + hero.width &&
+                    this.x + this.width > hero.x &&
+                    this.y < hero.y + hero.height &&
+                    this.y + this.height > hero.y
+                ) {
+                    takeDamage();
+                }
+            }
+
+            draw() {
+                ctx.save();
+                // Dark Shadow Fencer Opponent (Purple / Black Theme)
+                ctx.fillStyle = '#220835';
+                ctx.beginPath();
+                ctx.roundRect(this.x, this.y + 15, this.width, 45, 6);
+                ctx.fill();
+
+                // Helmet (Black Mask)
+                ctx.fillStyle = '#121212';
+                ctx.beginPath();
+                ctx.arc(this.x + this.width / 2, this.y + 15, 16, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#8a2be2';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                // Red Evil Eyes
+                ctx.fillStyle = '#ff0039';
+                ctx.fillRect(this.x + 10, this.y + 12, 5, 4);
+                ctx.fillRect(this.x + 22, this.y + 12, 5, 4);
+
+                // Dark Foil Sword
+                ctx.strokeStyle = '#e60039';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(this.x, this.y + 30);
+                ctx.lineTo(this.x - 25, this.y + 30);
+                ctx.stroke();
+
+                ctx.restore();
+            }
+        }
+
+        let enemies = [];
+        let particles = [];
+
+        function createEffects(x, y) {
+            for (let i = 0; i < 12; i++) {
+                particles.push({
+                    x: x,
+                    y: y,
+                    vx: (Math.random() - 0.5) * 8,
+                    vy: (Math.random() - 0.5) * 8,
+                    life: 20,
+                    color: Math.random() > 0.5 ? '#e60039' : '#00ffcc'
+                });
+            }
+        }
+
+        function updateParticles() {
+            particles.forEach((p, index) => {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.life--;
+
+                ctx.fillStyle = p.color;
+                ctx.fillRect(p.x, p.y, 4, 4);
+
+                if (p.life <= 0) particles.splice(index, 1);
+            });
+        }
+
+        function spawnStageEnemies() {
+            enemies = [];
+            let enemyCount = 2 + currentStage * 2;
+            let enemySpeed = 1 + currentStage * 0.3;
+
+            for (let i = 0; i < enemyCount; i++) {
+                let spawnX = 400 + Math.random() * 350;
+                enemies.push(new Enemy(spawnX, enemySpeed));
+            }
+        }
+
+        function checkStageClear() {
+            if (enemies.length === 0) {
+                currentStage++;
+                stageText.innerText = currentStage;
+                score += 200;
+                scoreText.innerText = score;
+                spawnStageEnemies();
+            }
+        }
+
+        function takeDamage() {
+            lives--;
+            livesText.innerText = lives;
+            hero.x = 50;
+
+            if (lives <= 0) {
+                gameOver();
+            }
+        }
+
+        function startGame() {
+            startScreen.classList.add('hidden');
+            gameOverScreen.classList.add('hidden');
+            score = 0;
+            lives = 5;
+            currentStage = 1;
+
+            scoreText.innerText = score;
+            livesText.innerText = lives;
+            stageText.innerText = currentStage;
+
+            hero.x = 100;
+            spawnStageEnemies();
+
+            isGameRunning = true;
+            requestAnimationFrame(gameLoop);
+        }
+
+        function gameOver() {
+            isGameRunning = false;
+            finalScoreText.innerText = score;
+            gameOverScreen.classList.remove('hidden');
+
+            logToGoogleSheet(score, currentStage);
+        }
+
+        function restartGame() {
+            startGame();
+        }
+
+        function gameLoop() {
+            if (!isGameRunning) return;
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Background Arena
+            ctx.fillStyle = '#120524';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Floor Track
+            ctx.fillStyle = '#1c0a2b';
+            ctx.fillRect(0, 370, canvas.width, 80);
+            ctx.fillStyle = '#e60039';
+            ctx.fillRect(0, 370, canvas.width, 4);
+
+            // Updates & Draws
+            hero.update();
+            hero.draw();
+
+            enemies.forEach(enemy => {
+                enemy.update();
+                enemy.draw();
+            });
+
+            updateParticles();
+
+            requestAnimationFrame(gameLoop);
+        }
+    </script>
+</body>
+</html>
